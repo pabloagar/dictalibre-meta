@@ -4,6 +4,8 @@ Zona horaria de referencia: America/Santiago. Registrar hechos ejecutados; plane
 
 ## 2026-12-06 · Revisión para el diario de Coppermind
 
+Código del diario publicado en `codex/capture-transport`, commit `6715517`. La página local respondió tras la publicación. El lanzador semanal también se comprobó desde Windows PowerShell con el PATH del escritorio y la sesión de ChatGPT autenticada.
+
 Se implementaron el grabador en loopback, la importación de audio móvil a petición, la transcripción Whisper local y la nota con reproductor. La instalación personal tiene una carpeta de entrada de Drive, reglas de bóveda y dos accesos de escritorio. La versión local activa en el puerto 8791 responde con la huella 2ba33ead8fb9. Comprobaciones: nueve audios sintéticos procesados, reimportación sin duplicados, recuperación de captura, 295 pruebas Node y tres pruebas específicas de Python. Datos privados y accesos del usuario quedan fuera del repositorio. [Uso del diario](docs/DIARIO_COPPERMIND.md) · [Mediciones](EXPERIMENTS.md)
 
 ## 2026-10-28 · Inicio documental
