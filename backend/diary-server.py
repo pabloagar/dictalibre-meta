@@ -11,9 +11,9 @@ import uuid
 import wave
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 
 from diary import ROOT, locations
+from diary_week import organize
 
 PORT = int(os.environ.get('DICTA_DIARY_PORT', 8791))
 HOST = f'127.0.0.1:{PORT}'
@@ -23,8 +23,36 @@ ASSETS = {'/': ('apps/diary/index.html', 'text/html; charset=utf-8'),
 ID = re.compile(r'\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d_[a-f0-9]{32}_\d{4,6}')
 mutex = threading.Lock()
 last_error = ''
+week = dict(phase='idle', message='')
 build = hashlib.sha256(b''.join((ROOT / f).read_bytes() for f in
-    [v[0] for v in ASSETS.values()] + ['backend/diary-server.py', 'backend/diary.py', 'backend/lab-worker.py'])).hexdigest()[:12]
+    [v[0] for v in ASSETS.values()] + ['backend/diary-server.py', 'backend/diary.py', 'backend/lab-worker.py',
+                                      'backend/diary_week.py', 'backend/diary-week-schema.json',
+                                      'scripts/Start-DiaryWeek.ps1'])).hexdigest()[:12]
+
+
+def week_status(phase, message, start):
+    with mutex:
+        week.update(phase=phase, message=message, seconds=round(time.monotonic() - start, 2))
+
+
+def process_week():
+    start = time.monotonic()
+    try:
+        imported = subprocess.run([sys.executable, str(ROOT / 'backend/diary.py'), '--import-drive'],
+                                  stdin=subprocess.DEVNULL, capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
+        report = json.loads(imported.stdout)
+        warning = ' Hay audio pendiente. Comprueba Drive y vuelve a intentarlo.' if report['errors'] else ''
+        if not any(diary.glob('*.md')):
+            week_status('error' if warning else 'done', 'No hay reflexiones listas en Diario.' + warning, start)
+            return
+        week_status('organizing', 'Kira está organizando tus notas en Coppermind…' + warning, start)
+        summary = organize(diary, work)
+        week_status('done', summary + warning, start)
+    except RuntimeError as error:
+        week_status('error', str(error), start)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        week_status('error', 'No se pudo procesar la semana. Revisa la carpeta de entrada y la instalación del diario. '
+                    + type(error).__name__, start)
 
 
 def queue():
@@ -67,7 +95,7 @@ class Handler(BaseHTTPRequestHandler):
                 partials = [p.stem for p in work.glob('*.pcm') if p.stat().st_size and time.time()-p.stat().st_mtime > 10]
                 notes = sorted(p.name for p in diary.glob('*.md'))
                 return self.reply(200, dict(service='dicta-diario', build=build, partials=partials, last=notes[-1:] or [],
-                    pending=sum(1 for p in diary.glob('*.wav') if not p.with_suffix('.md').exists()), error=last_error))
+                    pending=sum(1 for p in diary.glob('*.wav') if not p.with_suffix('.md').exists()), error=last_error, week=week))
         self.reply(404, {})
 
     def do_POST(self):
@@ -90,6 +118,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def action(self, data):
         parts = self.path.strip('/').split('/')
+        if parts == ['week']:
+            if week['phase'] not in ('importing', 'organizing'):
+                week.update(phase='importing', message='Revisando Drive y transcribiendo los audios pendientes…', seconds=0)
+                threading.Thread(target=process_week, daemon=True).start()
+            return week.copy()
         if parts == ['retry']:
             queue()
             return {}

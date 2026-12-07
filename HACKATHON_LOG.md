@@ -1,5 +1,9 @@
 # Bitácora del hackathon
 
+## 2026-12-06 · Un solo diario para grabar y procesar la semana
+
+El acceso Diario Coppermind abre una ventana con Grabar y Procesar mi semana. La instalación local activa en 127.0.0.1:8791 devolvió la huella 40eb8e4ab74d y la página sirvió ambos controles. En una bóveda temporal, GPT-6.2 Astra devolvió una edición basada en una reflexión sintética, la aplicación guardó la nota y un segundo clic reconoció la fuente integrada. Pasaron las 295 pruebas Node y seis pruebas específicas de Python. [Uso del diario](docs/DIARIO_COPPERMIND.md)
+
 Zona horaria de referencia: America/Santiago. Registrar hechos ejecutados; planes futuros van en `ROADMAP.md`. No reconstruir retrospectivamente avances no verificables.
 
 ## 2026-12-06 · Revisión para el diario de Coppermind

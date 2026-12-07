@@ -2,6 +2,9 @@
 <html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Diario · Dicta Libre</title>
 <style>
 :root{color-scheme:light dark;font:18px/1.55 system-ui}body{margin:10vh auto;max-width:38rem;padding:1.4rem}h1{font:2.8rem Georgia,serif;margin:.25em 0}button{font:inherit;padding:.65em 1.3em;border:1px solid #57978a;border-radius:.6em;cursor:pointer}button:disabled{opacity:.55}#record{background:#174e48;color:white}output{font-variant-numeric:tabular-nums;margin-left:1em}p{overflow-wrap:anywhere}
+.actions{display:flex;align-items:center;flex-wrap:wrap;gap:.75rem}#week-status{white-space:pre-wrap}
 </style><main><h1>Diario de aprendizaje</h1><p>Graba tu reflexión para Coppermind. Hasta 30 minutos por toma.</p>
-<button id="record" disabled>Grabar</button><output id="clock">00:00</output>
-<p id="message" role="status"></p><p id="queue"></p><button id="retry" hidden>Reintentar transcripción</button><div id="partials"></div></main><script type="module" src="/diary.js"></script></html>
+<div class="actions"><button id="record" disabled>Grabar</button><output id="clock">00:00</output>
+<button id="week" disabled>Procesar mi semana</button></div>
+<p id="message" role="status"></p><p id="queue"></p><button id="retry" hidden>Reintentar transcripción</button><div id="partials"></div>
+<p id="week-status" role="status"></p></main><script type="module" src="/diary.js"></script></html>

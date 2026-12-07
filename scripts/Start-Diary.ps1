@@ -16,5 +16,12 @@ if (!(Test-Diary)) {
     }
     if (!(Test-Diary)) { throw 'El diario local no respondió.' }
 }
-if (!$NoBrowser) { Start-Process $url }
+if (!$NoBrowser) {
+    $edge = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'
+    if (Test-Path -LiteralPath $edge) {
+        Start-Process -FilePath $edge -ArgumentList "--app=$url"
+    } else {
+        Start-Process $url
+    }
+}
 Write-Output $url

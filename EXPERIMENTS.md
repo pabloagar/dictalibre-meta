@@ -1,5 +1,11 @@
 # Evaluación reproducible
 
+## 2026-12-06 · Botón semanal en la grabadora
+
+Prueba reproducible en Windows: ejecutar `node scripts/smoke-diary.mjs --live-kira` con Codex autenticado con ChatGPT. Se usa una bóveda temporal con una frase sintética sobre SHA-256 y Chrome con entrada de audio sintética. Criterio: al pulsar el botón, la nota semanal debe existir en disco, incluir el aprendizaje y enlazar su fuente. Una segunda pulsación debe reconocer el aporte integrado. El recorrido también comprueba la entrada vacía, la grabación, la transcripción y la recuperación. Sin la opción live, el ensayo comprueba la entrada vacía y el grabador.
+
+La primera implementación delegó la escritura directa al CLI. En la prueba, este devolvió un mensaje final sin producir el archivo: su servicio de ejecución local no estaba disponible. El flujo definitivo pide al modelo ediciones estructuradas y las valida y guarda desde el programa local. En la corrida final con Astra, razonamiento alto y conexión a ChatGPT, se midieron 14,47 s desde el comienzo del trabajo semanal hasta el guardado del resumen en memoria tras escribir las notas. Una repetición con la versión local 40eb8e4ab74d. Reloj monotónico, redondeo 0,01 s, sobrecosto y tipo de red: null. La fidelidad con reflexiones reales sigue dependiendo del audio y del contenido.
+
 ## 2026-12-06 · Diario local de aprendizaje
 
 Hipótesis del piloto: recuperar las tres frases de control en M4A de 5, 15 y 30 minutos, archivar el original y obtener una sola nota por contenido después de un segundo import. Meta temporal provisional del diseño: mediana del tiempo de procesamiento por debajo de la duración de la toma. PC Windows, Intel Arc integrada, Whisper large-v3 FP16, español, beams 1, OpenVINO GenAI 2026.4.1.0 y FFmpeg 7.1.1. Fuentes de la prueba final identificadas por SHA-256 local abreviado: worker D59E511BF18CD0FF, importador 9F44DB88B5F16A52, generador 2A2FBEB5E074A974. Inferencia y archivos locales. Estado físico de la red: null.

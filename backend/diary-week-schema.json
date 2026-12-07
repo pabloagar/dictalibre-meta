@@ -1,0 +1,17 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "resumen": {"type": "string"},
+    "archivos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"ruta": {"type": "string"}, "contenido": {"type": "string"}},
+        "required": ["ruta", "contenido"]
+      }
+    }
+  },
+  "required": ["resumen", "archivos"]
+}

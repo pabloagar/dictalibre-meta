@@ -1,5 +1,12 @@
 const $ = id => document.getElementById(id);
 let active, busy = false;
+let submittingWeek = false, weekRunning = false;
+
+function renderWeek(state) {
+  weekRunning = ['importing', 'organizing'].includes(state.phase);
+  $('week').disabled = Boolean(active) || submittingWeek || weekRunning;
+  $('week-status').textContent = state.message;
+}
 
 async function post(path, body) {
   const res = await fetch(path, { method: 'POST', body, signal: AbortSignal.timeout(15000) });
@@ -11,6 +18,7 @@ async function refresh() {
   const res = await fetch('/state');
   if (!res.ok) throw Error('El diario local no responde.');
   const state = await res.json();
+  renderWeek(state.week);
   $('queue').textContent = state.error || (state.pending ? 'Transcripción local pendiente…' :
     state.last.length ? 'Última nota en Coppermind: ' + state.last[0].split('_').slice(0,2).join(' ') : '');
   $('retry').hidden = !state.error;
@@ -34,6 +42,7 @@ function release(take) {
 function reset(take, message) {
   if (active !== take) return;
   active = null; busy = false;
+  $('week').disabled = submittingWeek || weekRunning;
   release(take);
   $('record').textContent = 'Grabar';
   $('record').disabled = false;
@@ -61,6 +70,7 @@ function flush(take) {
 async function start() {
   const take = { chain: Promise.resolve(), blocks: [], buffered: 0, queued: 0 };
   active = take; busy = true;
+  $('week').disabled = true;
   $('record').disabled = true;
   try {
     take.stream = await navigator.mediaDevices.getUserMedia({ audio: {channelCount:1} });
@@ -108,6 +118,19 @@ $('record').onclick = () => {
   active.node.port.postMessage({type:'stop'});
 };
 $('retry').onclick = () => post('/retry').then(refresh).catch(error => { $('message').textContent = error.message; });
+$('week').onclick = async () => {
+  if (active || submittingWeek || weekRunning) return;
+  submittingWeek = true;
+  $('week').disabled = true;
+  try {
+    renderWeek(await post('/week'));
+  } catch (error) {
+    $('week-status').textContent = error.message;
+  } finally {
+    submittingWeek = false;
+    $('week').disabled = Boolean(active) || weekRunning;
+  }
+};
 setInterval(() => {
   if (!active?.started) return;
   const seconds = Math.floor((Date.now() - active.started) / 1000);

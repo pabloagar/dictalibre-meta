@@ -13,7 +13,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const temp = await mkdtemp(path.join(os.tmpdir(), 'dicta-diary-smoke-'));
 const vault = path.join(temp,'vault');
 await mkdir(vault);
-await writeFile(path.join(vault,'AGENTS.md'),'Synthetic test vault');
+await writeFile(path.join(vault,'AGENTS.md'),'Bóveda sintética. Al organizar las notas de Diario, crea Semanas/prueba.md con una síntesis fiel y menciona el aprendizaje concreto. Informa el resultado.');
 const config = path.join(temp,'config.json');
 await writeFile(config, JSON.stringify({vault, inbox:temp}));
 const port = Number(process.env.DIARY_TEST_PORT || 18791);
@@ -60,6 +60,24 @@ try {
     return reply;
   }
   await until(()=>evaluate('!document.querySelector("#record").disabled'));
+  const weekStarted = Date.now();
+  await evaluate('document.querySelector("#week").click()');
+  await until(()=>evaluate('document.querySelector("#week-status").textContent.includes("No hay reflexiones")'));
+  const emptyWeekMs = Date.now() - weekStarted;
+  if (process.argv.includes('--live-kira')) {
+    await writeFile(path.join(vault,'Diario','sintetica.md'),'## Transcripción\n\n> Aprendí a verificar una copia de archivo comparando su SHA-256.\n');
+    await evaluate('document.querySelector("#week").click()');
+    const result = await until(async () => {
+      const {week} = await (await fetch(origin+'/state')).json();
+      return ['done','error'].includes(week.phase) && week.message !== 'No hay reflexiones listas en Diario.' && week;
+    },360);
+    assert.equal(result.phase,'done',result.message);
+    assert.match(await readFile(path.join(vault,'Semanas','prueba.md'),'utf8'),/SHA.?256/i);
+    await until(()=>evaluate('!document.querySelector("#week").disabled'));
+    await evaluate('document.querySelector("#week").click()');
+    await until(()=>evaluate('document.querySelector("#week-status").textContent.includes("ya están integradas")'));
+    console.log(JSON.stringify({liveKira:true, seconds:result.seconds,synthetic:true}));
+  }
   await evaluate('document.querySelector("#record").click()');
   await until(()=>evaluate('document.querySelector("#message").textContent.includes("Grabando")'));
   await delay(3500);
@@ -71,7 +89,7 @@ try {
   assert.equal(wav.readUInt32LE(40),wav.length-44);
   const seconds=wav.readUInt32LE(40)/wav.readUInt32LE(28);
   assert.ok(seconds>=2 && seconds<9);
-  const note=await until(async()=> (await readdir(dir)).find(x=>x.endsWith('.md')),300);
+  const note=await until(async()=> (await readdir(dir)).find(x=>x===orig.replace(/\.wav$/,'.md')),300);
   assert.ok((await readFile(path.join(dir,note),'utf8')).includes('![[Diario/'+orig+']]'));
   const send = (url,body) => fetch(origin+url,{method:'POST',headers:{Origin:origin},body});
   const {id} = await (await send('/start/16000')).json();
@@ -84,8 +102,8 @@ try {
   const {saved} = await (await send('/recover/'+id+'/0')).json();
   assert.ok(saved.endsWith('_recuperado.wav'));
   assert.deepEqual((await readFile(path.join(dir,saved))).subarray(44),block);
-  await until(async()=> (await readdir(dir)).filter(x=>x.endsWith('.md')).length===2,300);
-  console.log(JSON.stringify({synthetic:true,seconds,originals:2,notes:2,recoveredPcmMatches:true}));
+  await until(async()=> (await readdir(dir)).includes(saved.replace(/\.wav$/,'.md')),300);
+  console.log(JSON.stringify({synthetic:true,seconds,emptyWeekMs,originals:2,recoveredPcmMatches:true}));
 } finally {
   socket?.close();
   chrome?.kill();
