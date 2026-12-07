@@ -1,0 +1,29 @@
+{
+  "type": "object",
+  "properties": {
+    "sin_respaldo": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "omisiones": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "confusas": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "sin_respaldo",
+    "omisiones",
+    "confusas"
+  ],
+  "additionalProperties": false
+}

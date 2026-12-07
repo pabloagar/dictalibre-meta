@@ -29,7 +29,8 @@ last_error = ''
 week = dict(phase='idle', message='')
 build = hashlib.sha256(b''.join((ROOT / f).read_bytes() for f in
     [v[0] for v in ASSETS.values()] + ['backend/diary-server.py', 'backend/diary.py', 'backend/lab-worker.py',
-                                      'backend/diary_week.py', 'backend/diary-week-schema.json',
+                                      'backend/diary_week.py', *sorted((ROOT / 'backend').glob('kira_*.py')),
+                                      *sorted((ROOT / 'backend/kira-esquemas').glob('*.json')),
                                       'scripts/Start-DiaryWeek.ps1'])).hexdigest()[:12]
 
 
@@ -125,7 +126,7 @@ def run_batch(jobs):
         summary = 'No hay reflexiones listas en Diario.'
     elif include_drive or options.get('automatic_kira'):
         week_status('organizing', 'Kira está revisando las reflexiones pendientes…' + warning, start)
-        count, summary = organize(diary, work)
+        count, summary = organize(diary, work, avisar=lambda t: week_status('organizing', t + warning, start))
     else:
         summary = 'Transcripción lista.'
     week_status('error' if errors else 'done', summary + warning, start)

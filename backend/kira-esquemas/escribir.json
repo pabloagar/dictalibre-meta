@@ -1,0 +1,79 @@
+{
+  "type": "object",
+  "properties": {
+    "titulo": {
+      "type": "string"
+    },
+    "relato": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "lectura_kira": {
+      "type": "string"
+    },
+    "temas": {
+      "type": "string"
+    },
+    "cita_destacada": {
+      "type": "string"
+    },
+    "relacionadas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "ruta": {
+            "type": "string"
+          },
+          "aporte": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ruta",
+          "aporte"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "nuevas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "creacion",
+              "conocimiento"
+            ]
+          },
+          "aporte": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "nombre",
+          "tipo",
+          "aporte"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "titulo",
+    "relato",
+    "lectura_kira",
+    "temas",
+    "cita_destacada",
+    "relacionadas",
+    "nuevas"
+  ],
+  "additionalProperties": false
+}

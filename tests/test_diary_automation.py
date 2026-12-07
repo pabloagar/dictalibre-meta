@@ -32,7 +32,9 @@ class AutomationTests(unittest.TestCase):
             (s.diary / 'entrada.md').write_text('Prueba')
             return Mock(stdout=json.dumps({'errors': []}))
 
-        def organize(diary, work):
+        def organize(diary, work, avisar):
+            avisar('Etapa de prueba')
+            self.assertIn('Etapa de prueba', s.week['message'])
             if len(notes) == 1:
                 with s.mutex:
                     s.queue('local')  # Nueva toma guardada mientras Kira trabaja.

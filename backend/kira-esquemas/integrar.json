@@ -1,0 +1,198 @@
+{
+  "type": "object",
+  "properties": {
+    "semana": {
+      "type": "object",
+      "properties": {
+        "resumen": {
+          "type": "string"
+        },
+        "hilo": {
+          "type": "string"
+        },
+        "linea": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "resumen",
+        "hilo",
+        "linea"
+      ],
+      "additionalProperties": false
+    },
+    "creaciones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "ruta": {
+            "type": "string"
+          },
+          "nueva": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "proposito": {
+                "type": "string"
+              },
+              "estado": {
+                "type": "string"
+              },
+              "inicio": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "proposito",
+              "estado",
+              "inicio"
+            ],
+            "additionalProperties": false
+          },
+          "hito": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "texto": {
+                "type": "string"
+              },
+              "antes_de": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "texto",
+              "antes_de"
+            ],
+            "additionalProperties": false
+          },
+          "completa": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "anterior": {
+                "type": "string"
+              },
+              "nueva": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "anterior",
+              "nueva"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ruta",
+          "nueva",
+          "hito",
+          "completa"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "conocimientos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "ruta": {
+            "type": "string"
+          },
+          "nueva": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "idea": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "idea"
+            ],
+            "additionalProperties": false
+          },
+          "aparicion": {
+            "type": "string"
+          },
+          "idea_actual": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "ruta",
+          "nueva",
+          "aparicion",
+          "idea_actual"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "portada": {
+      "type": "object",
+      "properties": {
+        "destacado": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fragmento": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "sale": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "linea": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "sale",
+            "linea"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "destacado",
+        "fragmento"
+      ],
+      "additionalProperties": false
+    },
+    "resumen": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "semana",
+    "creaciones",
+    "conocimientos",
+    "portada",
+    "resumen"
+  ],
+  "additionalProperties": false
+}
