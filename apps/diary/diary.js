@@ -1,0 +1,119 @@
+const $ = id => document.getElementById(id);
+let active, busy = false;
+
+async function post(path, body) {
+  const res = await fetch(path, { method: 'POST', body, signal: AbortSignal.timeout(15000) });
+  const value = await res.json();
+  if (!res.ok) throw Error(value.error || 'No se pudo completar la operación.');
+  return value;
+}
+async function refresh() {
+  const res = await fetch('/state');
+  if (!res.ok) throw Error('El diario local no responde.');
+  const state = await res.json();
+  $('queue').textContent = state.error || (state.pending ? 'Transcripción local pendiente…' :
+    state.last.length ? 'Última nota en Coppermind: ' + state.last[0].split('_').slice(0,2).join(' ') : '');
+  $('retry').hidden = !state.error;
+  $('partials').replaceChildren();
+  for (const id of state.partials.filter(id => id !== active?.id)) {
+    const button = document.createElement('button');
+    button.textContent = 'Recuperar audio interrumpido ' + id.split('_').slice(0,2).join(' ');
+    button.onclick = async () => {
+      button.disabled = true;
+      try { await post('/recover/' + id + '/0'); await refresh(); }
+      catch (error) { $('message').textContent = error.message; }
+    };
+    $('partials').append(button);
+  }
+}
+
+function release(take) {
+  take.stream?.getTracks().forEach(track => track.stop());
+  if (take.ctx && take.ctx.state !== 'closed') take.ctx.close().catch(() => {});
+}
+function reset(take, message) {
+  if (active !== take) return;
+  active = null; busy = false;
+  release(take);
+  $('record').textContent = 'Grabar';
+  $('record').disabled = false;
+  $('message').textContent = message;
+  refresh().catch(() => {});
+}
+
+function flush(take) {
+  if (!take.blocks.length) return;
+  const body = new Blob(take.blocks);
+  const offset = take.queued;
+  take.queued += body.size;
+  take.blocks = []; take.buffered = 0;
+  take.chain = take.chain.then(async () => {
+    if (take.failed) return;
+    const url = '/chunk/' + take.id + '/' + offset;
+    try {
+      try { await post(url, body); } catch { await post(url, body); }
+    } catch (error) {
+      take.failed = true;
+      reset(take, error.message + ' Los bloques guardados se pueden recuperar.');
+    }
+  });
+}
+async function start() {
+  const take = { chain: Promise.resolve(), blocks: [], buffered: 0, queued: 0 };
+  active = take; busy = true;
+  $('record').disabled = true;
+  try {
+    take.stream = await navigator.mediaDevices.getUserMedia({ audio: {channelCount:1} });
+    take.ctx = new AudioContext();
+    await take.ctx.audioWorklet.addModule('/capture.js');
+    const node = new AudioWorkletNode(take.ctx, 'dicta-capture', {processorOptions:{diary:true}});
+    take.node = node;
+    const source = take.ctx.createMediaStreamSource(take.stream);
+    source.connect(node); node.connect(take.ctx.destination);
+    await take.ctx.resume();
+    take.id = (await post('/start/' + take.ctx.sampleRate)).id;
+    node.port.onmessage = async ({data}) => {
+      if (active !== take) return;
+      if (data.type === 'started') {
+        take.started = Date.now();
+        $('message').textContent = 'Grabando en este PC.';
+      }
+      if (data.type === 'chunk') {
+        take.blocks.push(data.pcm); take.buffered += data.pcm.byteLength;
+        if (take.buffered >= take.ctx.sampleRate * 2) flush(take);
+      }
+      if (data.type === 'stopped') {
+        busy = true; $('record').disabled = true;
+        flush(take);
+        release(take);
+        await take.chain;
+        if (take.failed) return;
+        try {
+          await post('/finish/' + take.id + '/' + (2 * data.samples));
+          reset(take, 'Audio guardado en Coppermind.');
+        } catch (error) { reset(take, error.message); }
+      }
+    };
+    node.port.postMessage({type:'start', id:1});
+    take.stream.getAudioTracks()[0].onended = () => node.port.postMessage({type:'stop'});
+    $('clock').textContent = '00:00';
+    $('message').textContent = 'Esperando señal del micrófono…';
+    $('record').textContent = 'Detener'; $('record').disabled = false; busy = false;
+  } catch (error) { reset(take, error.message); }
+}
+$('record').onclick = () => {
+  if (busy) return;
+  if (!active) return start();
+  busy = true; $('record').disabled = true; $('message').textContent = 'Guardando audio…';
+  active.node.port.postMessage({type:'stop'});
+};
+$('retry').onclick = () => post('/retry').then(refresh).catch(error => { $('message').textContent = error.message; });
+setInterval(() => {
+  if (!active?.started) return;
+  const seconds = Math.floor((Date.now() - active.started) / 1000);
+  $('clock').textContent = [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2,'0')).join(':');
+}, 500);
+window.addEventListener('beforeunload', e => { if (active) { e.preventDefault(); e.returnValue = ''; } });
+await refresh();
+$('record').disabled = false;
+setInterval(() => refresh().catch(() => {}), 5000);

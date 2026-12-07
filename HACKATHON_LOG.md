@@ -2,6 +2,10 @@
 
 Zona horaria de referencia: America/Santiago. Registrar hechos ejecutados; planes futuros van en `ROADMAP.md`. No reconstruir retrospectivamente avances no verificables.
 
+## 2026-12-06 · Revisión para el diario de Coppermind
+
+Se implementaron el grabador en loopback, la importación de audio móvil a petición, la transcripción Whisper local y la nota con reproductor. La instalación personal tiene una carpeta de entrada de Drive, reglas de bóveda y dos accesos de escritorio. La versión local activa en el puerto 8791 responde con la huella 2ba33ead8fb9. Comprobaciones: nueve audios sintéticos procesados, reimportación sin duplicados, recuperación de captura, 295 pruebas Node y tres pruebas específicas de Python. Datos privados y accesos del usuario quedan fuera del repositorio. [Uso del diario](docs/DIARIO_COPPERMIND.md) · [Mediciones](EXPERIMENTS.md)
+
 ## 2026-10-28 · Inicio documental
 
 **Inspección realizada:** exclusivamente la carpeta nueva `C:\Users\pablo\OneDrive\Documentos\ChatGPT\DictaLibre Meta IA`.

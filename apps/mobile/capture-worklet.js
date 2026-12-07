@@ -1,7 +1,8 @@
 // Audio outside an explicitly active recording is neither buffered nor posted.
 class DictaCapture extends AudioWorkletProcessor {
-  constructor() {
+  constructor(options) {
     super(); this.active = false; this.size = Math.round(sampleRate / 10);
+    this.maxSeconds = options?.processorOptions?.diary === true ? 1800 : 180;
     this.port.onmessage = ({ data }) => {
       if (data.type === 'start' && !this.active) {
         this.id = data.id; this.active = true; this.buffer = new Int16Array(this.size);
@@ -33,7 +34,7 @@ class DictaCapture extends AudioWorkletProcessor {
       this.buffer[this.used++] = Math.round(value < 0 ? value * 32768 : value * 32767);
       this.total++;
       if (this.used === this.size) this.flush();
-      if (this.total >= sampleRate * 180) { this.stop(true); break; }
+      if (this.total >= sampleRate * this.maxSeconds) { this.stop(true); break; }
     }
     return true;
   }

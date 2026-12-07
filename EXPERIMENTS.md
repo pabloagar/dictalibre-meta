@@ -1,5 +1,21 @@
 # Evaluación reproducible
 
+## 2026-12-06 · Diario local de aprendizaje
+
+Hipótesis del piloto: recuperar las tres frases de control en M4A de 5, 15 y 30 minutos, archivar el original y obtener una sola nota por contenido después de un segundo import. Meta temporal provisional del diseño: mediana del tiempo de procesamiento por debajo de la duración de la toma. PC Windows, Intel Arc integrada, Whisper large-v3 FP16, español, beams 1, OpenVINO GenAI 2026.4.1.0 y FFmpeg 7.1.1. Fuentes de la prueba final identificadas por SHA-256 local abreviado: worker D59E511BF18CD0FF, importador 9F44DB88B5F16A52, generador 2A2FBEB5E074A974. Inferencia y archivos locales. Estado físico de la red: null.
+
+Reproducir con `scripts/test-diary-long.ps1` en Windows. Genera tres archivos AAC/M4A con Microsoft Helena Desktop, tres frases separadas por silencio digital y tres bóvedas temporales. Cada ronda arranca con el modelo frío para 5 min y lo reutiliza para 15 y 30 min. Tiempo en segundos desde el inicio de preparación del original archivado hasta obtener el texto, sin incluir publicación final del Markdown o descarga de Drive. Reloj monotónico, redondeo a 0,001 s, sobrecosto del reloj y pico de memoria: null. Los archivos tienen esencialmente tres frases, por lo que el tiempo de una conversación continua o un paseo con viento queda pendiente de medición.
+
+| Audio | Ronda 1 (s) | Ronda 2 (s) | Ronda 3 (s) |
+| --- | ---: | ---: | ---: |
+| 5 min | 22,584 | 19,441 | 28,249 |
+| 15 min | 6,233 | 7,595 | 8,092 |
+| 30 min | 6,881 | 7,665 | 10,258 |
+
+Resultado: 9/9 notas con las tres frases completas en orden al inspeccionar la salida. Tres nuevas pasadas sobre las bóvedas generaron cero duplicados. En el ensayo exploratorio previo, con otra frase de control repetida y pausas digitales, la inferencia continua añadió «Gracias» 8, 28 y 57 veces respectivamente. Duraciones de procesamiento observadas: 39,835, 59,683 y 136,969 s. Se conserva el hallazgo adverso. La versión final omite tramos de ceros digitales de al menos dos segundos. Una prueba unitaria comprueba que conserva muestras de amplitud 1/32768. Queda pendiente evaluar fidelidad con voz humana baja y ruido real.
+
+Captura: `node scripts/smoke-diary.mjs` en Chrome 158.0.8127.108 con micrófono sintético. El WAV de la ejecución final contiene 3,621 s calculados desde su cabecera, tiene nota enlazada y el parcial recuperado conserva byte por byte el bloque de prueba. Se rechazaron el cierre con muestras faltantes y una escritura de otro origen o sin origen. El worklet se ejercitó por separado con 30 minutos de muestras. Ejecutar también `.venv/Scripts/python.exe -m unittest discover -s tests -p test_diary.py` para importación, error de reconocimiento, reintento e integridad del original.
+
 Estado al 28-10-2026: protocolo de IA propuesto; corpus clínico y evaluador ASR aún no creados. Se ejecutaron comprobaciones técnicas de captura y transporte que se detallan abajo. Los umbrales son metas de ingeniería, no criterios de validación clínica.
 
 ## Resultados efectivos de infraestructura · 28-10-2026

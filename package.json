@@ -11,6 +11,7 @@
   },
   "scripts": {
     "lab": "node backend/lab.mjs",
+    "diary": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Start-Diary.ps1",
     "demo": "node backend/demo.mjs",
     "start": "node backend/server.mjs",
     "test": "node --test tests/*.test.mjs",

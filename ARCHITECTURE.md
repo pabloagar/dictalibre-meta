@@ -94,3 +94,7 @@ ASR final → números/comandos → texto visible → cola independiente Meta Sp
 
 ## Editor de fase 9
 ReportModel mantiene destinos por toma y desplaza sus posiciones ante edición exterior. El DOM distingue fragmentos provisionales; finales se aplican una vez y cancelaciones restauran la selección. Informe/plantillas locales al navegador, resultados ASR/revisiones permanecen en catálogo backend. No conexión RIS. Límites de persistencia y uso en PHASE_9_EDITOR.md.
+
+## Diario local de aprendizaje
+
+El diario guarda el WAV del PC en Obsidian, transcribe con Whisper local e importa las grabaciones del celular desde una carpeta de Drive a petición del usuario. Corre en un proceso independiente enlazado a loopback. [Uso y arquitectura del diario](docs/DIARIO_COPPERMIND.md)
