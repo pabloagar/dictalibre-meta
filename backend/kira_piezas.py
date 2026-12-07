@@ -3,7 +3,7 @@ import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from kira_boveda import MESES, escribir_nota, fecha_larga, leer_nota, lunes, ruta_valida, seccion
+from kira_boveda import MESES, enlace_legible, escribir_nota, fecha_larga, leer_nota, lunes, ruta_valida, seccion
 
 CONTEXTO_SEMANA = re.compile(r'^Del [^\n]* · \d+ grabaci[^\n]*', re.M)
 PORTADA = 'Semanas/Cuaderno de portada.md'
@@ -50,7 +50,7 @@ def conectar(texto, destinos):
     for destino in destinos:
         nombre = destino.removesuffix('.md')
         if not re.search(r'\[\[' + re.escape(nombre) + r'(?:\.md)?(?:\|[^\]]*)?\]\]', nuevo):
-            nuevo += f'\n> - [[{nombre}]]'
+            nuevo += f'\n> - {enlace_legible(nombre)}'
     if m:
         return texto[:m.start()] + nuevo + texto[m.end():]
     return texto.rstrip() + '\n\n' + nuevo + '\n'
@@ -264,15 +264,17 @@ def aplicar(notas, lectura, fuente, ops, previas, vigentes):
         filas = contenido_seccion(portada, 'Fragmentos').splitlines()
         nueva, sale = fragmento['linea'], fragmento['sale']
         posiciones = [i for i, f in enumerate(filas) if sale and sale in f]
-        if nueva not in filas:
+        ocupadas = len([f for f in filas if f.strip().startswith('> -')])
+        # Un fragmento dudoso nunca bloquea la integración: si no se identifica el que sale,
+        # se agrega solo cuando hay espacio y, si no lo hay, la portada queda como estaba.
+        cabe = len(posiciones) == 1 or ocupadas < 4
+        if nueva not in filas and cabe:
             if len(posiciones) == 1:
                 anterior = filas[posiciones[0]]
                 permitir_retiro(PORTADA, anterior)
                 filas[posiciones[0]] = nueva
-            elif (not sale or any(sale in t for t in retiradas.get(PORTADA, []))) and len([f for f in filas if f.strip()]) < 4:
-                filas.append(nueva)
             else:
-                raise PiezaInvalida('No se identificó el fragmento que sale.')
+                filas.append(nueva)
             portada = editar_seccion(portada, 'Fragmentos', '\n'.join(filas))
             pieza = dict(nota=PORTADA, tipo='fragmento', texto=nueva)
             if len(posiciones) == 1:

@@ -23,6 +23,11 @@ class BovedaTests(unittest.TestCase):
         self.assertNotIn('O', kira_boveda.reglas(agents, 'escribir'))
         self.assertIn('L', kira_boveda.reglas(agents, 'integrar'))
 
+    def test_enlace_legible(self):
+        self.assertEqual(kira_boveda.enlace_legible('Semanas/2026-12-07.md'),
+                         '[[Semanas/2026-12-07|Semana del 7 de diciembre de 2026]]')
+        self.assertEqual(kira_boveda.enlace_legible('Proyectos/Paleta azul.md'), '[[Proyectos/Paleta azul|Paleta azul]]')
+
     def test_privacidad_llega_a_todas_las_etapas(self):
         agents = '## Cómo trabaja Kira\nOmite los datos identificables de pacientes.\n\n## Otra\nO\n'
         for etapa in ('escribir', 'revisar', 'integrar'):

@@ -114,6 +114,19 @@ def cita(texto):
     return '\n'.join(('> ' + linea).rstrip() for linea in texto.splitlines())
 
 
+FUENTE = '> [!fuente] Escrito por Kira a partir de tus palabras. No reemplaza la transcripción, que está completa más abajo.'
+
+
+def enlace_legible(ruta):
+    """`[[ruta|Nombre legible]]`, como piden las conexiones de AGENTS.md."""
+    ruta = ruta.removesuffix('.md')
+    nombre = ruta.rsplit('/', 1)[-1]
+    m = re.fullmatch(r'Semanas/(\d{4})-(\d\d)-(\d\d)', ruta)
+    if m:
+        nombre = f'Semana del {int(m[3])} de {MESES[int(m[2]) - 1]} de {m[1]}'
+    return f'[[{ruta}|{nombre}]]'
+
+
 def armar_lectura(fuente, escrito, conexiones, revision):
     clave = fuente['diario_id']
     titulo = escrito['titulo']
@@ -125,9 +138,10 @@ def armar_lectura(fuente, escrito, conexiones, revision):
     if escrito['relato'] is None:
         partes.append('> [!palabras] ' + palabras)
     else:
-        partes.extend(['## Relato', '> [!fuente] Relato a partir de la transcripción', escrito['relato']])
+        partes.extend(['## Relato', FUENTE, escrito['relato']])
     partes.append('> [!kira] Lectura de Kira\n' + cita(escrito['lectura_kira']))
-    enlaces = [f'> - [[{ruta.removesuffix(".md")}]]' + (f' · {aporte}' if aporte else '') for ruta, aporte in conexiones]
+    # Las conexiones son solo enlaces: lo que aporta cada nota ya lo cuentan el relato y la integración.
+    enlaces = [f'> - {enlace_legible(ruta)}' for ruta, _ in conexiones]
     partes.append('\n'.join(['> [!conexiones] Conectado con', *enlaces]))
     if escrito['relato'] is not None:
         partes.append('> [!palabras]- ' + palabras)

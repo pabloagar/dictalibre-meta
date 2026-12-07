@@ -78,6 +78,25 @@ class PiezasTests(unittest.TestCase):
         self.integrar()
         self.assertEqual(self.notas[C], viejo)
 
+    def portada_con(self, n):
+        filas = ''.join(f'> - **Rótulo {i}** [[X{i}|Uno]] Línea {i}.\n' for i in range(n))
+        self.notas[C] = '## Destacado\n\n## Fragmentos\n\n> [!fragmentos]\n' + filas
+        self.ops['portada']['fragmento'] = dict(sale='Rótulo inexistente', linea='> - **Nuevo** [[Y|Dos]] Nueva.')
+
+    def test_fragmento_con_sale_desconocido_se_agrega_si_hay_espacio(self):
+        self.portada_con(3)
+        self.integrar()
+        self.assertIn('**Nuevo**', self.notas[C])
+        self.assertIn('**Rótulo 2**', self.notas[C])
+        self.assertIn('Un hilo.', self.notas[S])          # el resto de la integración sigue
+
+    def test_fragmento_con_sale_desconocido_y_portada_llena_se_omite(self):
+        self.portada_con(4)
+        antes = self.notas[C]
+        self.integrar()
+        self.assertEqual(self.notas[C], antes)
+        self.assertIn(self.hito, self.notas[P])
+
     def test_biblioteca_anterior_conserva_aparicion_y_enlaces(self):
         ruta = 'Conocimientos/Paleta.md'
         self.notas[ruta] = ('# Paleta\n\nUna idea temprana.\n\n## Cómo fue apareciendo\n\n'

@@ -29,7 +29,9 @@ def escribir(fuente, agents, notas, ejemplos, ejecutar, observaciones=None, titu
 
 
 def revisar(fuente, escrito, agents, ejecutar):
-    obs = comprobar(fuente['transcripcion'], escrito)
+    f = fuente['fecha']
+    # La fecha y la hora de la grabación no están en la transcripción, pero el relato puede nombrarlas.
+    obs = comprobar(fuente['transcripcion'], escrito, (f.day, f.month, f.year, f'{f.hour:02d}', f'{f.minute:02d}'))
     respuesta = ejecutar('revisar', solicitud(REVISAR, guia=reglas(agents, 'revisar'),
                          transcripcion=fuente['transcripcion'], escrito=escrito))
     for clave, nombre in [('sin_respaldo', 'Sin respaldo'), ('omisiones', 'Omisión'), ('confusas', 'Frase confusa')]:

@@ -23,7 +23,8 @@ def respaldada(cita, original):
     return any(trozos)
 
 
-def comprobar(transcripcion, escrito):
+def comprobar(transcripcion, escrito, permitidas=()):
+    """`permitidas`: cifras que el relato puede usar sin estar en la transcripción, como la fecha de la grabación."""
     original = normalizar(transcripcion)
     relato = escrito['relato'] or ''
     citas = re.findall('«([^»]+)»', relato + '\n' + escrito['lectura_kira'])
@@ -31,6 +32,8 @@ def comprobar(transcripcion, escrito):
                      if not respaldada(c, original)]
     patron = r'\d+(?:[.,]\d+)?'
     cifras = {re.sub(r'\D', '', n) for n in re.findall(patron, original)}
+    cifras.update(str(int(n)) for n in permitidas)
+    cifras.update(str(n) for n in permitidas)
     for n in dict.fromkeys(re.findall(patron, relato)):
         if re.sub(r'\D', '', n) not in cifras:
             observaciones.append(f'Cifra sin respaldo: {n}')
