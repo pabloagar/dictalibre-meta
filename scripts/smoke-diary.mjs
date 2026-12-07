@@ -59,26 +59,38 @@ try {
     socket.send(JSON.stringify({id,method:'Runtime.evaluate',params:{expression,returnByValue:true,userGesture:true}}));
     return reply;
   }
-  await until(()=>evaluate('!document.querySelector("#record").disabled'));
+  // La pantalla se maneja por el texto de sus botones, como la usa Pablo.
+  const button = text => `[...document.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(text)} && !b.disabled)`;
+  const click = text => evaluate(`(${button(text)}).click()`);
+  const title = () => evaluate('document.querySelector("main h2")?.textContent || ""');
+  await until(()=>evaluate('!!' + button('Grabar')));
+  assert.equal(await evaluate(`!!document.querySelector('script[src="demo.js"]')`), false);
   const weekStarted = Date.now();
-  await evaluate('document.querySelector("#week").click()');
-  await until(()=>evaluate('document.querySelector("#week-status").textContent.includes("No hay reflexiones")'));
+  await click('Revisar ahora');
+  await until(async()=>(await title()).includes('Todas las reflexiones ya están integradas'));
   const emptyWeekMs = Date.now() - weekStarted;
-  await evaluate('document.querySelector("#record").click()');
-  await until(()=>evaluate('document.querySelector("#message").textContent.includes("Grabando")'));
+  await click('Grabar otra');
+  await until(async()=>(await title()) === 'Grabando');
+  assert.equal(await evaluate('document.activeElement.textContent.trim()'), 'Detener');
   await delay(3500);
-  await evaluate('document.querySelector("#record").click()');
-  await until(()=>evaluate('document.querySelector("#message").textContent.includes("guardado")'));
+  const clock = await evaluate('document.querySelector(".reloj").textContent');
+  await click('Detener');
+  await until(async()=>/Transcribiendo|La nota está lista/.test(await title()));
   const dir=path.join(vault,'Diario');
   const orig=(await readdir(dir)).find(x=>x.endsWith('.wav'));
   const wav=await readFile(path.join(dir,orig));
   assert.equal(wav.readUInt32LE(40),wav.length-44);
   const seconds=wav.readUInt32LE(40)/wav.readUInt32LE(28);
   assert.ok(seconds>=2 && seconds<9);
+  // El reloj de la pantalla es el audio grabado: coincide con el WAV (±1 s).
+  const [mm, ss] = clock.split(':').map(Number);
+  assert.ok(Math.abs(mm*60+ss - seconds) <= 1, `reloj ${clock} y audio ${seconds} s`);
+  const measured = await until(async()=>JSON.parse(await readFile(path.join(dir,'.trabajo','mediciones',orig.replace(/\.wav$/,'.json')),'utf8')));
+  assert.ok(Math.abs(measured.audioSegundos - seconds) < 0.01);
   const note=await until(async()=> (await readdir(dir)).find(x=>x===orig.replace(/\.wav$/,'.md')),300);
   assert.ok((await readFile(path.join(dir,note),'utf8')).includes('![[Diario/'+orig+']]'));
-  await until(()=>evaluate('!document.querySelector("#open-note").hidden && document.querySelector("#queue").textContent.includes("Nota lista en")'));
-  const href = await evaluate('document.querySelector("#open-note").href');
+  await until(async()=>(await title()) === 'La nota está lista.', 60);
+  const href = await evaluate('[...document.querySelectorAll("a")].find(a => a.textContent === "Abrir en Obsidian").href');
   assert.equal(new URL(href).searchParams.get('path'), path.join(dir,note));
   if (process.argv.includes('--live-kira')) {
     const result = await until(async () => {
@@ -89,9 +101,9 @@ try {
     const weeklyNote = () => readFile(path.join(vault,'Semanas','prueba.md'),'utf8');
     const before = await weeklyNote();
     assert.ok(before.includes('[[Diario/'+note.slice(0,-3)));
-    await until(()=>evaluate('!document.querySelector("#week").disabled'));
-    await evaluate('document.querySelector("#week").click()');
-    await until(()=>evaluate('document.querySelector("#week-status").textContent.includes("ya están integradas")'));
+    await until(()=>evaluate('!!' + button('Revisar ahora')));
+    await click('Revisar ahora');
+    await until(async()=>(await title()).includes('ya están integradas'), 360);
     assert.equal(await weeklyNote(),before);
     console.log(JSON.stringify({automaticKira:true, seconds:result.seconds,synthetic:true}));
   }
@@ -108,7 +120,7 @@ try {
     assert.ok(saved.endsWith('_recuperado.wav'));
     assert.deepEqual((await readFile(path.join(dir,saved))).subarray(44),block);
     await until(async()=> (await readdir(dir)).includes(saved.replace(/\.wav$/,'.md')),300);
-    console.log(JSON.stringify({synthetic:true,seconds,emptyWeekMs,originals:2,recoveredPcmMatches:true}));
+    console.log(JSON.stringify({synthetic:true,seconds,clock,realSeconds:measured.realSegundos,emptyWeekMs,originals:2,recoveredPcmMatches:true}));
   }
 } finally {
   socket?.close();

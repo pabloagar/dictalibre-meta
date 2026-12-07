@@ -16,6 +16,8 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
+import diary_guias
+
 ROOT = Path(__file__).resolve().parents[1]
 MODEL = ROOT / 'models' / 'whisper-large-v3-fp16-ov'
 FORMATS = {'.wav', '.m4a', '.mp3', '.webm', '.ogg', '.aac', '.flac', '.3gp', '.mp4'}
@@ -88,6 +90,14 @@ def import_audio(source, diary, tmp):
     local.rename(diary / (date.strftime('%Y-%m-%d_%H-%M-%S_') + digest + local.suffix))
 
 
+def guide_of(diary, sidecar):
+    try:
+        gid = json.loads(sidecar.read_text(encoding='utf-8')).get('id')
+    except (OSError, ValueError, AttributeError):
+        return None
+    return diary_guias.cargar(diary, gid)
+
+
 def transcribe(source, tmp, engine):
     started = time.perf_counter()
     derived = tmp / 'prepared.wav'
@@ -105,15 +115,23 @@ def transcribe(source, tmp, engine):
     if not quoted:
         quoted = '> [Sin voz reconocida]'
     elapsed = time.perf_counter() - started
-    wait_field = ''
+    wait_field = guide_fields = ''
+    sidecar = None
     if source.suffix == '.wav' and CAPTURE_ID.fullmatch(source.stem.removesuffix('_recuperado')):
         wait_field = f'espera_desde_guardado_segundos: {max(0, time.time() - source.stat().st_mtime):.3f}\n'
+        sidecar = source.parent / '.trabajo' / (source.stem.removesuffix('_recuperado') + '.guia')
+        guide = guide_of(source.parent, sidecar)
+        if guide:
+            # Solo el nombre de la guía: sus preguntas nunca entran en la transcripción.
+            guide_fields = f'guia: {json.dumps(guide["titulo"], ensure_ascii=False)}\nguia_id: "{guide["id"]}"\n'
     note = (f'---\ndiario_id: "{source.stem}"\nmodelo: "whisper-large-v3"\n'
-            f'duracion_segundos: {duration:.3f}\nprocesamiento_segundos: {elapsed:.3f}\n{wait_field}---\n\n'
+            f'duracion_segundos: {duration:.3f}\nprocesamiento_segundos: {elapsed:.3f}\n{wait_field}{guide_fields}---\n\n'
             f'![[Diario/{source.name}]]\n\n## Transcripción\n\n{quoted}\n')
     partial = tmp / 'note.md'
     partial.write_text(note, encoding='utf-8')
     partial.rename(source.with_suffix('.md'))
+    if sidecar:
+        sidecar.unlink(missing_ok=True)
     return dict(seconds=round(duration, 3), processingSeconds=round(elapsed, 3),
                 generateMs=result['generateMs'], cold=result['cold'])
 

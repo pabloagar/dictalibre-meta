@@ -32,7 +32,7 @@ class AutomationTests(unittest.TestCase):
             (s.diary / 'entrada.md').write_text('Prueba')
             return Mock(stdout=json.dumps({'errors': []}))
 
-        def organize(diary, work, avisar):
+        def organize(diary, work, avisar, resultado=None):
             avisar('Etapa de prueba')
             self.assertIn('Etapa de prueba', s.week['message'])
             if len(notes) == 1:

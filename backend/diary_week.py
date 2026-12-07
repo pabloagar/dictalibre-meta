@@ -4,6 +4,7 @@ import tempfile
 from functools import partial
 from pathlib import Path
 
+import diary_guias
 from diary import ROOT, configuration, processing_lock
 import kira_boveda as boveda
 import kira_etapas as etapas
@@ -108,15 +109,25 @@ def confirmar(vault, notas, registro, clave, operacion):
     return operacion['titulo']
 
 
-def organize(diary, work, estado=None, ejecutar=None, avisar=None):
+def _exito(resultado, operacion, titulo):
+    # La pantalla muestra cada lectura integrada y si quedó con observaciones.
+    observada = titulo.endswith(' (con observaciones)')
+    resultado['integradas'].append(dict(titulo=titulo.removesuffix(' (con observaciones)'), observaciones=observada))
+    resultado['semana'] = operacion.get('semana') or resultado.get('semana')
+    return titulo
+
+
+def organize(diary, work, estado=None, ejecutar=None, avisar=None, resultado=None):
     registro = Registro(estado if estado is not None else ROOT / 'data/local/kira')
     with processing_lock(work), tempfile.TemporaryDirectory(dir=registro.carpeta) as temp:
         config = configuration() if ejecutar is None else {}
         motor = ejecutar or partial(kira_motor.ejecutar, config=config, tmp=Path(temp))
-        return _organizar(diary, registro, motor, config.get('kira_modelos', {}), avisar)
+        return _organizar(diary, registro, motor, config.get('kira_modelos', {}), avisar, resultado)
 
 
-def _organizar(diary, registro, motor, motores, avisar):
+def _organizar(diary, registro, motor, motores, avisar, resultado=None):
+    res = resultado if resultado is not None else {}
+    res.update(integradas=[], errores=[], semana=None, kira=None)
     vault = diary.parent
     notas = cargar_notas(vault)
     agents = (vault / 'AGENTS.md').read_text(encoding='utf-8-sig')
@@ -128,7 +139,7 @@ def _organizar(diary, registro, motor, motores, avisar):
     for clave, r in registro.registros():
         if r.get('transaccion'):
             try:
-                exitos.append(confirmar(vault, notas, registro, clave, r['transaccion']))
+                exitos.append(_exito(res, r['transaccion'], confirmar(vault, notas, registro, clave, r['transaccion'])))
                 recuperadas.add(clave)
             except (RuntimeError, OSError, ValueError) as error:
                 errores[clave] = f'integrar — {error}'
@@ -138,6 +149,9 @@ def _organizar(diary, registro, motor, motores, avisar):
     rehacer = [k for k, r in lecturas.items() if r and boveda.leer_nota(notas[r])[0].get('rehacer') is True]
     tareas = [('propagar', k) for k in propagar] + [('rehacer', k) for k in rehacer]
     tareas += [('pendiente', k) for k in fuentes if 'Diario/' + k not in enlaces and k not in propagar + rehacer]
+    if tareas and avisar:
+        res['kira'] = dict(fase='escribiendo', lectura=1, total=len(tareas))
+        avisar(f'Kira está empezando la lectura 1 de {len(tareas)}…')
     for i, (accion, clave) in enumerate(tareas, 1):
         if clave in errores or clave in recuperadas:
             continue
@@ -148,6 +162,7 @@ def _organizar(diary, registro, motor, motores, avisar):
             etapa = nombre
             if avisar:
                 verbo = {'escribir': 'escribiendo', 'revisar': 'revisando', 'integrar': 'integrando'}[nombre]
+                res['kira'] = dict(fase=verbo, lectura=i, total=len(tareas))
                 avisar(f'Kira está {verbo} la lectura {i} de {len(tareas)}…')
             return motor(nombre, prompt)
 
@@ -157,6 +172,8 @@ def _organizar(diary, registro, motor, motores, avisar):
             archivo = fuentes[clave]
             original = archivo.read_text(encoding='utf-8-sig')
             f = boveda.fuente(clave, original)
+            # La guía que Pablo tuvo a la vista viaja aparte: nunca como parte de la grabación.
+            guia = diary_guias.cargar(diary, boveda.leer_nota(original)[0].get('guia_id'))
             semana = f"Semanas/{boveda.lunes(f['fecha'])}.md"
             ruta = lecturas.get(clave)
             registro_actual = registro.leer(clave)
@@ -171,7 +188,7 @@ def _organizar(diary, registro, motor, motores, avisar):
                 if anterior:
                     registro.guardar_anterior(clave, anterior)
                 escrito, antes, despues = etapas.escribir_y_revisar(f, agents, notas,
-                    registro.ejemplos({k: v for k, v in notas.items() if k != ruta}, clave), ejecutar, titulo)
+                    registro.ejemplos({k: v for k, v in notas.items() if k != ruta}, clave), ejecutar, titulo, guia=guia)
                 ruta = ruta or destino_lectura(escrito['titulo'], notas)
                 conexiones = [(r['ruta'], r['aporte']) for r in escrito['relacionadas'] if r['ruta'] in notas]
                 ficha = boveda.armar_lectura(f, escrito, conexiones, 'con observaciones' if despues else 'ok')
@@ -222,11 +239,12 @@ def _organizar(diary, registro, motor, motores, avisar):
                              semana=semana, registro=datos, evento=evento,
                              titulo=titulo + (' (con observaciones)' if despues else ''))
             registro.actualizar(clave, transaccion=operacion)
-            exitos.append(confirmar(vault, notas, registro, clave, operacion))
+            exitos.append(_exito(res, operacion, confirmar(vault, notas, registro, clave, operacion)))
         except (RuntimeError, OSError, ValueError) as error:
             errores[clave] = f'{etapa} — {error}'
             registro.anotar(dict(diario_id=clave, etapa=etapa, error=str(error)))
             notas = cargar_notas(vault)
+    res['errores'] = list(errores.values())
     mensaje = ['Semana guardada en Coppermind.', *exitos] if exitos else []
     if errores:
         prefijo = '1 grabación quedó pendiente' if len(errores) == 1 else f'{len(errores)} grabaciones quedaron pendientes'
