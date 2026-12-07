@@ -1,5 +1,7 @@
 """Run with .venv/Scripts/python.exe -m unittest discover -s tests -p test_diary.py."""
 import hashlib
+import json
+import os
 import sys
 import runpy
 import tempfile
@@ -23,6 +25,36 @@ def stub(_):
 
 
 class DiaryTests(unittest.TestCase):
+    def test_recording_wait_and_open_link(self):
+        server = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'backend/diary-server.py'))
+        status = server['latest_capture']
+        with tempfile.TemporaryDirectory() as root:
+            diary = Path(root)
+            work = diary / '.trabajo'
+            work.mkdir()
+            def record(index, stamp):
+                path = diary / f'2026-12-06_12-00-00_{index:032x}_16000.wav'
+                with wave.open(str(path), 'wb') as wav:
+                    wav.setparams((1, 2, 16000, 0, 'NONE', ''))
+                    wav.writeframes(bytes(16000 * 2 * 30))
+                os.utime(path, (stamp, stamp))
+                return path
+            wav = record(1, 1)
+            self.assertIsNone(status(diary)['reference'])
+            (work / 'referencia-30s.json').write_text(json.dumps([16, 19, 18]))
+            self.assertEqual(status(diary)['reference'], 18)
+            self.assertTrue(status(diary)['synthetic'])
+            note = wav.with_suffix('.md')
+            note.write_text('Texto anterior sin mediciones', encoding='utf8')
+            self.assertTrue(status(diary)['ready'])
+            self.assertIsNone(status(diary)['waited'])
+            note.write_text('---\nduracion_segundos: 30\nespera_desde_guardado_segundos: 24.1\n---\n', encoding='utf8')
+            self.assertEqual(status(diary)['waited'], 24.1)
+            self.assertTrue(status(diary)['uri'].endswith(note.name))
+            record(2, 2)
+            self.assertEqual(status(diary)['reference'], 24.1)
+            self.assertFalse(status(diary)['synthetic'])
+
     def test_only_digital_silence_is_skipped(self):
         spans = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'backend/lab-worker.py'))['diary_spans']
         quiet = np.full(8000, 1 / 32768, dtype=np.float32)

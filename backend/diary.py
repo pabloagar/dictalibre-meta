@@ -4,6 +4,7 @@ import hashlib
 import json
 import msvcrt
 import os
+import re
 import runpy
 import shutil
 import subprocess
@@ -18,6 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MODEL = ROOT / 'models' / 'whisper-large-v3-fp16-ov'
 FORMATS = {'.wav', '.m4a', '.mp3', '.webm', '.ogg', '.aac', '.flac', '.3gp', '.mp4'}
+CAPTURE_ID = re.compile(r'\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d_[a-f0-9]{32}_\d{4,6}')
 
 
 def locations():
@@ -95,8 +97,11 @@ def transcribe(source, tmp, engine):
     if not quoted:
         quoted = '> [Sin voz reconocida]'
     elapsed = time.perf_counter() - started
+    wait_field = ''
+    if source.suffix == '.wav' and CAPTURE_ID.fullmatch(source.stem.removesuffix('_recuperado')):
+        wait_field = f'espera_desde_guardado_segundos: {max(0, time.time() - source.stat().st_mtime):.3f}\n'
     note = (f'---\ndiario_id: "{source.stem}"\nmodelo: "whisper-large-v3"\n'
-            f'duracion_segundos: {duration:.3f}\nprocesamiento_segundos: {elapsed:.3f}\n---\n\n'
+            f'duracion_segundos: {duration:.3f}\nprocesamiento_segundos: {elapsed:.3f}\n{wait_field}---\n\n'
             f'![[Diario/{source.name}]]\n\n## Transcripción\n\n{quoted}\n')
     partial = tmp / 'note.md'
     partial.write_text(note, encoding='utf-8')

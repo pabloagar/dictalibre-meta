@@ -2,6 +2,35 @@ const $ = id => document.getElementById(id);
 let active, busy = false;
 let submittingWeek = false, weekRunning = false;
 
+function formatTime(seconds) {
+  const rounded = Math.round(seconds);
+  return rounded < 60 ? rounded + ' s' : Math.floor(rounded / 60) + ' min ' + rounded % 60 + ' s';
+}
+
+function renderCapture(state) {
+  const take = state.capture;
+  const link = $('open-note');
+  link.hidden = true;
+  if (state.error) return state.error;
+  if (active) return '';
+  if (take?.ready) {
+    link.href = take.uri;
+    link.hidden = false;
+    return take.waited == null ? 'Última grabación lista.' :
+      'Grabaste ' + formatTime(take.duration) + '. Nota lista en ' + formatTime(take.waited) + ' desde el guardado.';
+  }
+  if (take) {
+    let text = 'Transcripción pendiente · ' + formatTime(take.waited) + ' de espera.';
+    if (take.reference != null) {
+      const basis = take.synthetic ? 'Prueba de 30 s en este PC' : 'Tomas de duración similar';
+      text += ' ' + basis + ': unos ' + formatTime(take.reference) + ' en total.';
+    }
+    return text;
+  }
+  return state.pending ? 'Transcripción local pendiente…' :
+    state.last.length ? 'Última nota en Coppermind: ' + state.last[0].split('_').slice(0,2).join(' ') : '';
+}
+
 function renderWeek(state) {
   weekRunning = ['importing', 'organizing'].includes(state.phase);
   $('week').disabled = Boolean(active) || submittingWeek || weekRunning;
@@ -19,8 +48,7 @@ async function refresh() {
   if (!res.ok) throw Error('El diario local no responde.');
   const state = await res.json();
   renderWeek(state.week);
-  $('queue').textContent = state.error || (state.pending ? 'Transcripción local pendiente…' :
-    state.last.length ? 'Última nota en Coppermind: ' + state.last[0].split('_').slice(0,2).join(' ') : '');
+  $('queue').textContent = renderCapture(state);
   $('retry').hidden = !state.error;
   $('partials').replaceChildren();
   for (const id of state.partials.filter(id => id !== active?.id)) {
@@ -70,6 +98,8 @@ function flush(take) {
 async function start() {
   const take = { chain: Promise.resolve(), blocks: [], buffered: 0, queued: 0 };
   active = take; busy = true;
+  $('open-note').hidden = true;
+  $('queue').textContent = '';
   $('week').disabled = true;
   $('record').disabled = true;
   try {

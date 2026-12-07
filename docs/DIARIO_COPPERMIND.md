@@ -4,6 +4,8 @@ El diario permite grabar en el PC y recibir grabaciones desde el celular. La cap
 
 ## Uso en el equipo configurado
 
+Para probar el diario, grabar unos 30 segundos sobre algo aprendido hoy. Después de detener, la pantalla muestra la espera desde que se guardó el WAV. Cuando hay una referencia local, muestra el tiempo total aproximado de tomas comparables. Al terminar, el enlace **Abrir en Obsidian** lleva a la nota con audio y texto. La semana puede organizarse después.
+
 - **PC.** Abrir el acceso directo **Diario Coppermind**, pulsar **Grabar** y esperar el indicador de grabación. Al pulsar **Detener**, esperar la confirmación de guardado. La toma admite hasta 30 minutos. El servidor continúa transcribiendo si se cierra la pestaña después de la confirmación. [Abrir el diario con el servidor iniciado](http://127.0.0.1:8791/)
 - **Celular.** Grabar con la aplicación del teléfono y compartir el archivo a la carpeta privada de Google Drive **Coppermind - Entrada**. Drive para escritorio debe poder leer los archivos cuando se pida la importación. El cliente los descarga al abrirlos si usa transmisión y hay conexión. Para trabajar posteriormente sin red, se puede marcar la carpeta como disponible sin conexión. [Acceso local en Google Drive](https://support.google.com/drive/answer/2375012)
 - **Semana.** En la misma ventana, pulsar **Procesar mi semana**. El diario importa Drive, espera las transcripciones y muestra el resumen de Kira. Mientras trabaja puedes cerrar la ventana y volver a abrirla para ver el resultado, siempre que el servidor siga activo. Kira usa Codex con GPT-6.2 Astra, razonamiento alto y la sesión de ChatGPT. El análisis del texto requiere conexión y consume la cuota del plan. [Modelos en Codex](https://learn.chatgpt.com/docs/models)

@@ -1,5 +1,9 @@
 # Bitácora del hackathon
 
+## 2026-12-07 · Primera reflexión en el PC
+
+El diario muestra la duración capturada y la espera desde el guardado del WAV hasta la preparación de la nota. Una vez lista, un enlace de Obsidian abre el Markdown correspondiente. La primera referencia para tomas cercanas a 30 s es la mediana de tres ensayos de voz sintética en el equipo. Versión local verificada en 127.0.0.1:8791 con huella b02fca3752d7. [Medición y límites](EXPERIMENTS.md)
+
 ## 2026-12-06 · Icono de Diario Coppermind
 
 Se instaló una libreta verde con una onda de voz en cobre como icono del acceso de Windows y de la página local. El ICO contiene diez tamaños entre 16 y 256 píxeles. Se verificaron el destino del icono en el acceso directo y la igualdad de los bytes del favicon servido con el archivo instalado. Versión local activa 32b6705e7957. Pasaron la comprobación de sintaxis y las 295 pruebas Node.

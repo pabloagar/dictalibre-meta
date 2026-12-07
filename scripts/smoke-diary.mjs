@@ -91,6 +91,9 @@ try {
   assert.ok(seconds>=2 && seconds<9);
   const note=await until(async()=> (await readdir(dir)).find(x=>x===orig.replace(/\.wav$/,'.md')),300);
   assert.ok((await readFile(path.join(dir,note),'utf8')).includes('![[Diario/'+orig+']]'));
+  await until(()=>evaluate('!document.querySelector("#open-note").hidden && document.querySelector("#queue").textContent.includes("Nota lista en")'));
+  const href = await evaluate('document.querySelector("#open-note").href');
+  assert.equal(new URL(href).searchParams.get('path'), path.join(dir,note));
   const send = (url,body) => fetch(origin+url,{method:'POST',headers:{Origin:origin},body});
   const {id} = await (await send('/start/16000')).json();
   const block = Buffer.alloc(32000);

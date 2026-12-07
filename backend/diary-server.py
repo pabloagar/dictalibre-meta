@@ -1,8 +1,9 @@
 """Serve the recorder exclusively on loopback. python diary.py handles the ASR queue."""
 import hashlib
 import json
+import math
 import os
-import re
+import statistics
 import subprocess
 import sys
 import threading
@@ -10,9 +11,11 @@ import time
 import uuid
 import wave
 from datetime import datetime
+from functools import lru_cache
+from urllib.parse import quote
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from diary import ROOT, locations
+from diary import CAPTURE_ID, ROOT, locations
 from diary_week import organize
 
 PORT = int(os.environ.get('DICTA_DIARY_PORT', 8791))
@@ -21,7 +24,6 @@ ASSETS = {'/': ('apps/diary/index.html', 'text/html; charset=utf-8'),
           '/favicon.ico': ('apps/diary/coppermind.ico', 'image/x-icon'),
           '/diary.js': ('apps/diary/diary.js', 'text/javascript'),
           '/capture.js': ('apps/mobile/capture-worklet.js', 'text/javascript')}
-ID = re.compile(r'\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d_[a-f0-9]{32}_\d{4,6}')
 mutex = threading.Lock()
 last_error = ''
 week = dict(phase='idle', message='')
@@ -29,6 +31,55 @@ build = hashlib.sha256(b''.join((ROOT / f).read_bytes() for f in
     [v[0] for v in ASSETS.values()] + ['backend/diary-server.py', 'backend/diary.py', 'backend/lab-worker.py',
                                       'backend/diary_week.py', 'backend/diary-week-schema.json',
                                       'scripts/Start-DiaryWeek.ps1'])).hexdigest()[:12]
+
+
+@lru_cache(maxsize=64)
+def note_times(note, modified_ns):
+    # Include the modification time in the cache key to respect edits in Obsidian.
+    with note.open('rb') as stream:
+        header = stream.read(768).decode('utf-8-sig', errors='ignore').partition('\n---')[0]
+    fields = dict(line.split(': ', 1) for line in header.splitlines() if ': ' in line)
+    try:
+        length, wait = float(fields['duracion_segundos']), float(fields['espera_desde_guardado_segundos'])
+        if all(math.isfinite(value) and value >= 0 for value in (length, wait)):
+            return length, wait
+    except (ValueError, KeyError):
+        pass
+    return None, None
+
+
+def latest_capture(folder):
+    captures = sorted((p for p in folder.glob('*.wav') if CAPTURE_ID.fullmatch(p.stem.removesuffix('_recuperado'))),
+                      key=lambda p: p.stat().st_mtime_ns, reverse=True)
+    if not captures:
+        return None
+    source = captures[0]
+    note = source.with_suffix('.md')
+    if note.is_file():
+        duration, waited = note_times(note, note.stat().st_mtime_ns)
+        return dict(ready=True, duration=duration, waited=waited,
+                    uri='obsidian://open?path=' + quote(str(note), safe=''))
+    with wave.open(str(source), 'rb') as audio:
+        duration = audio.getnframes() / audio.getframerate()
+    comparable = []
+    for older in captures[1:13]:
+        old_note = older.with_suffix('.md')
+        if old_note.is_file():
+            length, waited = note_times(old_note, old_note.stat().st_mtime_ns)
+            if length and 0.75 * duration <= length <= 1.25 * duration and waited and waited > 0:
+                comparable.append(waited)
+    reference = statistics.median(comparable) if comparable else None
+    synthetic = False
+    if reference is None and 20 <= duration <= 40:
+        try:
+            sample = json.loads((folder / '.trabajo' / 'referencia-30s.json').read_text(encoding='utf-8-sig'))
+            if isinstance(sample, list) and sample and all(isinstance(x, (int, float)) and math.isfinite(x) and x > 0 for x in sample):
+                reference = statistics.median(sample)
+                synthetic = True
+        except (OSError, ValueError, TypeError):
+            pass
+    return dict(ready=False, duration=duration, waited=max(0, time.time()-source.stat().st_mtime),
+                reference=reference, synthetic=synthetic)
 
 
 def week_status(phase, message, start):
@@ -95,8 +146,13 @@ class Handler(BaseHTTPRequestHandler):
             with mutex:
                 partials = [p.stem for p in work.glob('*.pcm') if p.stat().st_size and time.time()-p.stat().st_mtime > 10]
                 notes = sorted(p.name for p in diary.glob('*.md'))
+                try:
+                    capture = latest_capture(diary)
+                except (OSError, EOFError, wave.Error):
+                    capture = None
                 return self.reply(200, dict(service='dicta-diario', build=build, partials=partials, last=notes[-1:] or [],
-                    pending=sum(1 for p in diary.glob('*.wav') if not p.with_suffix('.md').exists()), error=last_error, week=week))
+                    pending=sum(1 for p in diary.glob('*.wav') if not p.with_suffix('.md').exists()),
+                    capture=capture, error=last_error, week=week))
         self.reply(404, {})
 
     def do_POST(self):
@@ -135,7 +191,7 @@ class Handler(BaseHTTPRequestHandler):
             key = f'{stamp}{uuid.uuid4().hex}_{rate}'
             (work / (key + '.pcm')).touch(exist_ok=False)
             return {'id': key}
-        if len(parts) != 3 or not ID.fullmatch(parts[1]):
+        if len(parts) != 3 or not CAPTURE_ID.fullmatch(parts[1]):
             raise ValueError('Solicitud desconocida.')
         action, key, value = parts
         rate = int(key.rsplit('_', 1)[1])
