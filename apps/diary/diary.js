@@ -1,14 +1,30 @@
 const $ = id => document.getElementById(id);
 let active, busy = false;
 let submittingWeek = false, weekRunning = false;
+let pendingCapture;
 
 function formatTime(seconds) {
   const rounded = Math.round(seconds);
   return rounded < 60 ? rounded + ' s' : Math.floor(rounded / 60) + ' min ' + rounded % 60 + ' s';
 }
 
+function remainingLabel() {
+  const {take, receivedAt} = pendingCapture;
+  const elapsed = take.waited + (performance.now() - receivedAt) / 1000;
+  if (take.reference == null) {
+    return 'Transcribiendo · ' + formatTime(elapsed) + ' de espera. Aún sin referencia para esta duración.';
+  }
+  const remaining = Math.ceil(take.reference - elapsed);
+  if (remaining <= 0) {
+    return 'La nota está tardando más de lo estimado · ' + formatTime(elapsed) + ' de espera.';
+  }
+  return 'Transcribiendo · tiempo restante estimado: ' + formatTime(remaining) + '.';
+}
+
 function renderCapture(state) {
   const take = state.capture;
+  pendingCapture = null;
+  $('queue').title = '';
   const link = $('open-note');
   link.hidden = true;
   if (state.error) return state.error;
@@ -20,12 +36,11 @@ function renderCapture(state) {
       'Grabaste ' + formatTime(take.duration) + '. Nota lista en ' + formatTime(take.waited) + ' desde el guardado.';
   }
   if (take) {
-    let text = 'Transcripción pendiente · ' + formatTime(take.waited) + ' de espera.';
+    pendingCapture = {take, receivedAt: performance.now()};
     if (take.reference != null) {
-      const basis = take.synthetic ? 'Prueba de 30 s en este PC' : 'Tomas de duración similar';
-      text += ' ' + basis + ': unos ' + formatTime(take.reference) + ' en total.';
+      $('queue').title = take.synthetic ? 'Referencia de una prueba de 30 s en este PC.' : 'Referencia de tus grabaciones de duración similar.';
     }
-    return text;
+    return remainingLabel();
   }
   return state.pending ? 'Transcripción local pendiente…' :
     state.last.length ? 'Última nota en Coppermind: ' + state.last[0].split('_').slice(0,2).join(' ') : '';
@@ -98,6 +113,7 @@ function flush(take) {
 async function start() {
   const take = { chain: Promise.resolve(), blocks: [], buffered: 0, queued: 0 };
   active = take; busy = true;
+  pendingCapture = null;
   $('open-note').hidden = true;
   $('queue').textContent = '';
   $('week').disabled = true;
@@ -166,7 +182,15 @@ setInterval(() => {
   const seconds = Math.floor((Date.now() - active.started) / 1000);
   $('clock').textContent = [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2,'0')).join(':');
 }, 500);
+setInterval(() => {
+  if (pendingCapture) $('queue').textContent = remainingLabel();
+}, 1000);
 window.addEventListener('beforeunload', e => { if (active) { e.preventDefault(); e.returnValue = ''; } });
 await refresh();
 $('record').disabled = false;
-setInterval(() => refresh().catch(() => {}), 5000);
+setInterval(() => refresh().catch(() => {
+  if (pendingCapture) {
+    pendingCapture = null;
+    $('queue').textContent = 'Esperando conexión con el diario…';
+  }
+}), 5000);

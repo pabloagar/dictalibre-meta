@@ -1,5 +1,11 @@
 # Evaluación reproducible
 
+## 2026-12-07 · Cuenta regresiva del diario
+
+Hipótesis y criterio de aceptación. Entre dos consultas al servidor, la interfaz puede descontar los segundos transcurridos sin consultar de nuevo ni anunciar una nota terminada. El intervalo que se estima va desde el guardado del WAV hasta la publicación de la nota. Se resta la espera medida por el servidor y el tiempo monotónico transcurrido en la ventana desde la recepción del estado. Se redondea el resto hacia arriba a segundos enteros. El refresco visual se solicita cada segundo y la consulta de estado sigue cada cinco segundos. El navegador puede retrasar ambos en segundo plano.
+
+Reproducir con `node --test tests/diary-countdown.test.mjs`. Una ejecución con reloj y estados simulados en Node, sin audio ni red. Referencia de 28,64 s y espera inicial de 5 s. Se observaron 24 s al inicio y 23 s un segundo después, con una sola consulta. También se verificaron el vencimiento, la ausencia de referencia, la desconexión y la confirmación de la nota. Error de predicción para voz personal y sobrecosto de renderizado en el navegador: null. La base de calibración está en la medición de la reflexión de 30 segundos.
+
 ## 2026-12-07 · Espera para una reflexión de 30 segundos
 
 Objetivo: dar una referencia reproducible para la primera grabación corta del PC y distinguirla de la espera observada de cada toma. Equipo Windows con Intel Arc integrada, Whisper large-v3 FP16, español y un beam. Tres procesos nuevos de Python (modelo frío), sin cola previa, con bóvedas temporales diferentes. Generar con System.Speech y voz española el texto «Hoy aprendí a verificar una copia de seguridad. Comparé los dos archivos y comprobé que eran iguales. Todavía quiero practicar cómo recuperar la copia.». Repetir el audio con FFmpeg hasta 30 s exactos a 48 kHz mono PCM16. Copiar como WAV al Diario temporal y lanzar el intérprete del laboratorio con backend/diary.py y DICTA_DIARY_CONFIG apuntando a esa bóveda. Verificar que exista el Markdown al terminar.
