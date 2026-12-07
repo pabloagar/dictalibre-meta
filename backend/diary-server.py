@@ -18,6 +18,7 @@ from diary_week import organize
 PORT = int(os.environ.get('DICTA_DIARY_PORT', 8791))
 HOST = f'127.0.0.1:{PORT}'
 ASSETS = {'/': ('apps/diary/index.html', 'text/html; charset=utf-8'),
+          '/favicon.ico': ('apps/diary/coppermind.ico', 'image/x-icon'),
           '/diary.js': ('apps/diary/diary.js', 'text/javascript'),
           '/capture.js': ('apps/mobile/capture-worklet.js', 'text/javascript')}
 ID = re.compile(r'\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d_[a-f0-9]{32}_\d{4,6}')

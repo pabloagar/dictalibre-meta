@@ -1,5 +1,9 @@
 # Bitácora del hackathon
 
+## 2026-12-06 · Icono de Diario Coppermind
+
+Se instaló una libreta verde con una onda de voz en cobre como icono del acceso de Windows y de la página local. El ICO contiene diez tamaños entre 16 y 256 píxeles. Se verificaron el destino del icono en el acceso directo y la igualdad de los bytes del favicon servido con el archivo instalado. Versión local activa 32b6705e7957. Pasaron la comprobación de sintaxis y las 295 pruebas Node.
+
 ## 2026-12-06 · Un solo diario para grabar y procesar la semana
 
 El acceso Diario Coppermind abre una ventana con Grabar y Procesar mi semana. La instalación local activa en 127.0.0.1:8791 devolvió la huella 40eb8e4ab74d y la página sirvió ambos controles. En una bóveda temporal, GPT-6.2 Astra devolvió una edición basada en una reflexión sintética, la aplicación guardó la nota y un segundo clic reconoció la fuente integrada. Pasaron las 295 pruebas Node y seis pruebas específicas de Python. [Uso del diario](docs/DIARIO_COPPERMIND.md)
