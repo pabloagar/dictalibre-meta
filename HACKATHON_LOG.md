@@ -1,5 +1,9 @@
 # Bitácora del hackathon
 
+## 2026-12-07 · Integración automática del diario
+
+Kira recibe las transcripciones listas desde una cola local. El diario revisa la entrada móvil una vez por fecha, ofrece **Revisar ahora** y publica un aviso de Windows al incorporar fuentes. Activada la configuración privada y verificados el inicio de sesión configurado, la interfaz servida, la revisión diaria y una incorporación real sin duplicados. Huella activa del servicio local `038fadbe53ab`. Pasaron la comprobación de sintaxis, las 296 pruebas Node, 10 pruebas Python del diario y el ensayo sintético con Kira. [Método y resultados](EXPERIMENTS.md)
+
 ## 2026-12-07 · Cuenta regresiva del diario
 
 Tras guardar una grabación del PC, el diario descuenta cada segundo la espera estimada con las referencias locales. Si falta una referencia o la espera se prolonga, muestra el tiempo transcurrido. Se verificaron la sintaxis, las 296 pruebas Node y la igualdad de los bytes del JavaScript servido en el diario local con el archivo revisado. Versión activa en el puerto 8791 con huella `00eda3c97094`. [Método y resultados](EXPERIMENTS.md)

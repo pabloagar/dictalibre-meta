@@ -34,7 +34,7 @@ def organize(diary, work):
         if link not in previous:
             sources[link] = file.read_text(encoding='utf-8-sig')
     if not sources:
-        return 'Todas las reflexiones ya están integradas en Coppermind.'
+        return 0, 'Todas las reflexiones ya están integradas en Coppermind.'
 
     context = dict(fecha_local=datetime.now().astimezone().isoformat(timespec='minutes'),
                    reglas=(vault / 'AGENTS.md').read_text(encoding='utf-8-sig'),
@@ -54,7 +54,7 @@ def organize(diary, work):
         job = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
         if job.returncode == 7:
-            raise RuntimeError('Inicia sesión en Codex con tu cuenta de ChatGPT y vuelve a pulsar Procesar mi semana.')
+            raise RuntimeError('Inicia sesión en Codex con tu cuenta de ChatGPT y pulsa Revisar ahora.')
         if job.returncode or not result.is_file():
             raise RuntimeError('Codex no completó la semana. Comprueba internet y la sesión de ChatGPT.')
         answer = json.loads(result.read_text(encoding='utf-8-sig'))
@@ -84,4 +84,4 @@ def organize(diary, work):
             staged.append((pending, target))
         for pending, target in staged:
             os.replace(pending, target)
-    return 'Semana guardada en Coppermind.\n\n' + answer['resumen']
+    return len(sources), 'Semana guardada en Coppermind.\n\n' + answer['resumen']

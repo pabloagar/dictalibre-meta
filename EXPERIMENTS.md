@@ -1,5 +1,13 @@
 # Evaluación reproducible
 
+## 2026-12-07 · Integración automática del diario
+
+Hipótesis y aceptación. Una captura que llega por el flujo normal debe terminar enlazada en Semanas sin pulsar el botón de revisión. Una segunda revisión sobre la misma entrada debe conservar los bytes de la semana y omitir la llamada al modelo. Las revisiones del móvil deben realizarse una vez por fecha local, admitiendo una revisión manual adicional. Un audio nuevo durante un análisis debe quedar en cola.
+
+Una repetición de `node scripts/smoke-diary.mjs --live-kira` en Windows, Chromium sin ventana con micrófono sintético y bóveda temporal, Whisper local y Kira mediante la sesión de ChatGPT. La tanda tardó 43,53 s desde el inicio del trabajo hasta la publicación del resultado, medidos con reloj monotónico en el servidor y redondeados a 0,01 s. Se comprobó el enlace de la toma en la semana y que la siguiente revisión dejó su contenido intacto. La duración incluye transcripción y organización. Red, sobrecosto del reloj y precisión de la inferencia: null. Medición sobre el árbol de trabajo de esta entrega.
+
+Reproducir las condiciones de simultaneidad, calendario y omisión del modelo con `.venv/Scripts/python.exe -m unittest discover -s tests -p "test_diary*.py"`. Reloj simulado para inicio, mismo día y mañana siguiente; bóvedas temporales. En la instalación local se comprobó el acceso de inicio de sesión, la marca de revisión diaria, un aviso en el historial de Windows y el enlace de la fuente en la semana. La primera sesión tras reiniciar Windows y el cambio real de día quedan cubiertos solo por configuración y simulación en esta prueba.
+
 ## 2026-12-07 · Cuenta regresiva del diario
 
 Hipótesis y criterio de aceptación. Entre dos consultas al servidor, la interfaz puede descontar los segundos transcurridos sin consultar de nuevo ni anunciar una nota terminada. El intervalo que se estima va desde el guardado del WAV hasta la publicación de la nota. Se resta la espera medida por el servidor y el tiempo monotónico transcurrido en la ventana desde la recepción del estado. Se redondea el resto hacia arriba a segundos enteros. El refresco visual se solicita cada segundo y la consulta de estado sigue cada cinco segundos. El navegador puede retrasar ambos en segundo plano.

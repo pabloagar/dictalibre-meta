@@ -51,5 +51,7 @@ class WeekTests(unittest.TestCase):
     def test_already_linked_skips_model(self):
         self.week.write_text('[[Diario/reflexion.md|fuente]]', encoding='utf-8')
         with patch('diary_week.subprocess.run') as runner:
-            self.assertIn('ya están integradas', organize(self.diary, self.work))
+            count, message = organize(self.diary, self.work)
+            self.assertEqual(count, 0)
+            self.assertIn('ya están integradas', message)
             runner.assert_not_called()

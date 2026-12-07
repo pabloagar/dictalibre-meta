@@ -15,7 +15,7 @@ from functools import lru_cache
 from urllib.parse import quote
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from diary import CAPTURE_ID, ROOT, locations
+from diary import CAPTURE_ID, ROOT, configuration, locations
 from diary_week import organize
 
 PORT = int(os.environ.get('DICTA_DIARY_PORT', 8791))
@@ -87,34 +87,107 @@ def week_status(phase, message, start):
         week.update(phase=phase, message=message, seconds=round(time.monotonic() - start, 2))
 
 
-def process_week():
-    start = time.monotonic()
+pending_jobs = set()
+worker_running = False
+
+
+def reviewed_today():
+    marker = work / 'ultima-revision-drive.txt'
     try:
-        imported = subprocess.run([sys.executable, str(ROOT / 'backend/diary.py'), '--import-drive'],
-                                  stdin=subprocess.DEVNULL, capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
-        report = json.loads(imported.stdout)
-        warning = ' Hay audio pendiente. Comprueba Drive y vuelve a intentarlo.' if report['errors'] else ''
-        if not any(diary.glob('*.md')):
-            week_status('error' if warning else 'done', 'No hay reflexiones listas en Diario.' + warning, start)
-            return
-        week_status('organizing', 'Kira está organizando tus notas en Coppermind…' + warning, start)
-        summary = organize(diary, work)
-        week_status('done', summary + warning, start)
-    except RuntimeError as error:
-        week_status('error', str(error), start)
-    except (OSError, ValueError, KeyError, TypeError) as error:
-        week_status('error', 'No se pudo procesar la semana. Revisa la carpeta de entrada y la instalación del diario. '
-                    + type(error).__name__, start)
+        return marker.read_text(encoding='ascii').strip() == datetime.now().date().isoformat()
+    except FileNotFoundError:
+        return False
 
 
-def queue():
-    def run():
-        global last_error
-        result = subprocess.run([sys.executable, str(ROOT / 'backend/diary.py')],
-                                creationflags=subprocess.CREATE_NO_WINDOW, capture_output=True)
+def run_batch(jobs):
+    global last_error
+    if jobs == {'daily'} and reviewed_today():
+        return
+    include_drive = bool(jobs & {'manual', 'daily'})
+    start = time.monotonic()
+    message = 'Revisando Drive y transcribiendo los audios pendientes…' if include_drive else 'Revisando las grabaciones del PC…'
+    week_status('importing', message, start)
+    args = [sys.executable, str(ROOT / 'backend/diary.py')]
+    if include_drive:
+        args.append('--import-drive')
+    result = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True,
+                            creationflags=subprocess.CREATE_NO_WINDOW)
+    report = json.loads(result.stdout)
+    errors = report['errors']
+    warning = ' Hay archivos pendientes. Pulsa Revisar ahora para reintentar.' if errors else ''
+    with mutex:
+        last_error = 'Quedó audio pendiente. Usa Reintentar transcripción.' if any(
+            error.startswith('Transcripción pendiente') for error in errors) else ''
+    if include_drive and not errors:
+        (work / 'ultima-revision-drive.txt').write_text(datetime.now().date().isoformat(), encoding='ascii')
+    count = 0
+    if not any(diary.glob('*.md')):
+        summary = 'No hay reflexiones listas en Diario.'
+    elif include_drive or options.get('automatic_kira'):
+        week_status('organizing', 'Kira está revisando las reflexiones pendientes…' + warning, start)
+        count, summary = organize(diary, work)
+    else:
+        summary = 'Transcripción lista.'
+    week_status('error' if errors else 'done', summary + warning, start)
+    if count and options.get('notify_windows'):
+        try:
+            subprocess.Popen(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+                              '-File', str(ROOT / 'scripts/Notify-Diary.ps1'), '-Count', str(count)],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             creationflags=subprocess.CREATE_NO_WINDOW)
+        except OSError:
+            pass  # El resultado también está en la ventana del diario.
+
+
+def drain_jobs():
+    global worker_running
+    while True:
         with mutex:
-            last_error = 'Quedó audio pendiente. Usa Reintentar transcripción.' if result.returncode else ''
-    threading.Thread(target=run, daemon=True).start()
+            if not pending_jobs:
+                worker_running = False
+                return
+            jobs = pending_jobs.copy()
+            pending_jobs.clear()
+        start = time.monotonic()
+        try:
+            run_batch(jobs)
+        except RuntimeError as error:
+            week_status('error', str(error), start)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            week_status('error', 'Revisa la conexión y pulsa Revisar ahora. ' + type(error).__name__, start)
+
+
+def queue(job='local'):
+    # El llamador mantiene mutex. Una llegada durante Kira se atiende en la siguiente vuelta.
+    global worker_running
+    if job == 'daily' and reviewed_today():
+        return
+    pending_jobs.add(job)
+    if not worker_running:
+        worker_running = True
+        week.update(phase='importing', message='Revisión en cola…', seconds=0)
+        threading.Thread(target=drain_jobs, daemon=True).start()
+
+
+def daily_reviews():
+    # Solo el reloj se comprueba durante el día. Drive se consulta en la ventana de revisión.
+    first = True
+    last_request = None
+    while True:
+        now = datetime.now()
+        if last_request != now.date() and (first or now.hour >= 9):
+            last_request = now.date()
+            first = False
+            if not reviewed_today():
+                # Drive para escritorio puede tardar en montar la carpeta tras iniciar sesión.
+                for _ in range(10):
+                    if inbox.is_dir():
+                        break
+                    time.sleep(30)
+                with mutex:
+                    if not reviewed_today():
+                        queue('daily')
+        time.sleep(60)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -176,9 +249,7 @@ class Handler(BaseHTTPRequestHandler):
     def action(self, data):
         parts = self.path.strip('/').split('/')
         if parts == ['week']:
-            if week['phase'] not in ('importing', 'organizing'):
-                week.update(phase='importing', message='Revisando Drive y transcribiendo los audios pendientes…', seconds=0)
-                threading.Thread(target=process_week, daemon=True).start()
+            queue('manual')
             return week.copy()
         if parts == ['retry']:
             queue()
@@ -233,10 +304,15 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == '__main__':
-    diary, _ = locations()
+    options = configuration()
+    diary, inbox = locations()
     work = diary / '.trabajo'
     work.mkdir(parents=True, exist_ok=True)
     server = ThreadingHTTPServer(('127.0.0.1', PORT), Handler)
-    if any(not p.with_suffix('.md').exists() for p in diary.glob('*.wav')):
-        queue()
+    if options.get('daily_review'):
+        threading.Thread(target=daily_reviews, daemon=True).start()
+    with mutex:
+        if (any(not p.with_suffix('.md').exists() for p in diary.glob('*.wav'))
+                or options.get('automatic_kira') and any(diary.glob('*.md'))):
+            queue()
     server.serve_forever()

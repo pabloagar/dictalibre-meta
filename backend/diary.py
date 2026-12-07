@@ -22,9 +22,13 @@ FORMATS = {'.wav', '.m4a', '.mp3', '.webm', '.ogg', '.aac', '.flac', '.3gp', '.m
 CAPTURE_ID = re.compile(r'\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d_[a-f0-9]{32}_\d{4,6}')
 
 
-def locations():
+def configuration():
     config = Path(os.environ.get('DICTA_DIARY_CONFIG', ROOT / 'data/local/diary.json'))
-    cfg = json.loads(config.read_text(encoding='utf-8-sig'))
+    return json.loads(config.read_text(encoding='utf-8-sig'))
+
+
+def locations():
+    cfg = configuration()
     vault = Path(cfg['vault'])
     if not (vault / 'AGENTS.md').is_file():
         raise ValueError('No se encuentra la bóveda configurada.')
