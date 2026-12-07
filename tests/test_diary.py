@@ -64,6 +64,41 @@ class DiaryTests(unittest.TestCase):
         np.testing.assert_array_equal(np.concatenate(parts)[np.concatenate(parts) != 0], raw[raw != 0])
         self.assertFalse(list(spans(np.zeros(48000))))
 
+    def test_paragraphs_keep_every_word(self):
+        worker = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'backend/lab-worker.py'))
+        paragraphs = worker['diary_paragraphs']
+        sentence = ' Una frase de prueba que dura bastante.'
+        chunks = [(i * 3.0, i * 3.0 + 2.5, sentence) for i in range(12)]
+        chunks += [(i * 3.0, i * 3.0 + 2.5, sentence) for i in range(12, 16)]
+        chunks.append((52.0, 54.0, ' Después de una pausa larga.'))
+        result = paragraphs(chunks)
+        self.assertGreater(len(result), 1)
+        self.assertEqual(' '.join(result).split(), ''.join(c[2] for c in chunks).split())
+        self.assertEqual(result[-1], 'Después de una pausa larga.')
+        self.assertTrue(all(p == p.strip() and p for p in result))
+        # Una pausa no corta un párrafo todavía corto.
+        self.assertEqual(paragraphs([(0, 1, ' Hola.'), (5, 6, ' Sigo.')]), ['Hola. Sigo.'])
+        # Sin puntuación, el límite duro evita un bloque interminable.
+        long = paragraphs([(i, i + 1, ' palabra sin cierre') for i in range(100)])
+        self.assertGreater(len(long), 1)
+        self.assertTrue(all(len(p) < 900 for p in long))
+        # Si los fragmentos no reproducen el texto completo, se conserva el texto.
+        self.assertEqual(worker['span_paragraphs'](' Texto entero.', [(0, 1, ' Otro.')]), ['Texto entero.'])
+        self.assertEqual(worker['span_paragraphs'](' Hola. Sigo.', [(0, 1, ' Hola.'), (1, 2, ' Sigo.')]),
+                         ['Hola. Sigo.'])
+        self.assertEqual(worker['span_paragraphs']('  ', []), [])
+
+    def test_note_separates_paragraphs(self):
+        with tempfile.TemporaryDirectory() as root:
+            diary = Path(root) / 'Diario'
+            diary.mkdir()
+            fixture(diary / 'parrafos.wav')
+            def engine(_):
+                return dict(text='Uno. Dos.', paragraphs=['Uno.', 'Dos.'], generateMs=0, cold=True)
+            process(diary, engine=engine)
+            note = (diary / 'parrafos.md').read_text(encoding='utf-8')
+            self.assertIn('## Transcripción\n\n> Uno.\n>\n> Dos.\n', note)
+
     def test_failed_asr_then_renamed_duplicate(self):
         with tempfile.TemporaryDirectory() as root:
             inbox = Path(root) / 'inbox'

@@ -22,6 +22,37 @@ def diary_spans(samples):
     if np.any(samples[start:]):
         yield samples[start:]
 
+def diary_paragraphs(chunks, soft=400, hard=800, pause=1.5, short=100):
+    """Group timestamped Whisper chunks into paragraphs without touching their words.
+
+    A paragraph closes after a sentence once it passes `soft` characters, at a
+    pause of `pause` seconds if it already has `short` characters, and always
+    before it would grow past `hard` characters.
+    """
+    paragraphs, current, last_end = [], '', None
+    def close():
+        nonlocal current
+        if current.strip():
+            paragraphs.append(current.strip())
+        current = ''
+    for start, end, text in chunks:
+        size = len(current.strip())
+        if size >= hard or (last_end is not None and start - last_end >= pause and size >= short):
+            close()
+        current += text
+        last_end = end
+        if len(current.strip()) >= soft and current.rstrip().endswith(('.', '?', '!', '…')):
+            close()
+    close()
+    return paragraphs
+
+def span_paragraphs(text, chunks):
+    """Use chunk paragraphs only when they reproduce the span text word for word."""
+    joined = ''.join(chunk[2] for chunk in chunks)
+    if chunks and joined.split() == text.split():
+        return diary_paragraphs(chunks)
+    return [text.strip()] if text.strip() else []
+
 def task(m):
     global pipe
     if m['command'] == 'prepare':
@@ -52,11 +83,15 @@ def task(m):
     started = time.perf_counter()
     options = {'return_timestamps': True} if m.get('diary') else {}
     spans = diary_spans(raw) if m.get('diary') else (raw,)
-    texts = []
+    texts, paragraphs = [], []
     for span in spans:
         result = pipe.generate(span.tolist(), language='<|es|>', task='transcribe', num_beams=m['beams'], **options)
         texts.append(''.join(result.texts))
-    return {'text':'\n'.join(texts), 'loadMs':load_ms, 'generateMs':(time.perf_counter()-started)*1000,
+        if m.get('diary'):
+            chunks = [(c.start_ts, c.end_ts, c.text) for c in (result.chunks or [])]
+            paragraphs += span_paragraphs(texts[-1], chunks)
+    extra = {'paragraphs': paragraphs} if m.get('diary') else {}
+    return {'text':'\n'.join(texts), **extra, 'loadMs':load_ms, 'generateMs':(time.perf_counter()-started)*1000,
             'cold':cold, 'device':'GPU', 'deviceName':device, 'openvino':ov.__version__, 'genai':genai.__version__,
             'memoryBytes':None, 'precision':'FP16 weights; f16 inference hint'}
 

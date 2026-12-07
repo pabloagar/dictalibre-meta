@@ -97,7 +97,11 @@ def transcribe(source, tmp, engine):
     if duration <= 0:
         raise ValueError('El archivo no contiene muestras.')
     result = engine(dict(command='transcribe', input=str(derived), modelPath=str(MODEL), beams=1, diary=True))
-    quoted = '\n'.join('> ' + line for line in result['text'].strip().splitlines())
+    if result.get('paragraphs'):
+        # Paragraphs come from Whisper's own timestamped chunks; the words are not changed.
+        quoted = '\n>\n'.join('> ' + paragraph for paragraph in result['paragraphs'])
+    else:
+        quoted = '\n'.join('> ' + line for line in result['text'].strip().splitlines())
     if not quoted:
         quoted = '> [Sin voz reconocida]'
     elapsed = time.perf_counter() - started
